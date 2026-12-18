@@ -1,0 +1,8 @@
+{
+  "categories": {
+    "CAD": ["stp", "step", "stl", "dxf"],
+    "Sorgenti": ["py", "c", "cpp", "h", "ino", "ps1"],
+    "Documenti": ["odt", "docx", "doc", "rtf", "txt", "md"],
+    "Foto": ["avif", "png", "jpg", "jpeg"]
+  }
+}

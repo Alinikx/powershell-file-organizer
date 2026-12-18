@@ -1,0 +1,6 @@
+_organize-log*.txt
+_organize-undo-log*.txt
+Download-organizzati*.html
+TestResults*.xml
+coverage.xml
+*.tmp
