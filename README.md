@@ -1,6 +1,6 @@
 # PowerShell File Organizer
 
-A Windows utility that organizes loose files by extension, optionally finds duplicate copies, and creates a private, replayable HTML report. No file deletion or overwriting. Version 2.1.0 adds a graphical folder picker and a double-click launcher.
+A Windows utility that organizes loose files by extension, optionally finds duplicate copies, and creates a private, replayable HTML report. No file deletion or overwriting. Version 2.2.0 introduces a standalone PowerShell source and a reproducible build for a portable Windows x64 executable.
 
 [English](#english) · [Italiano](#italiano)
 
@@ -14,8 +14,9 @@ A Windows utility that organizes loose files by extension, optionally finds dupl
 
 - Windows, preferably PowerShell 7. Windows PowerShell 5.1 is a CI test target; compatibility has not been fully confirmed locally.
 - Read/write permission on the target directory.
-- Download or clone the whole repository. Keep `Organizza-Download.ps1`, `Avvia-Organizza-Download.bat` and `report-template.html` together in a dedicated directory outside the folders you intend to organize.
-- No external packages or internet connection are required to run the organizer. Pester is required only to run the tests.
+- For the portable edition, use `PowerShellFileOrganizer.exe` once built and verified. It includes the report template and needs no BAT, separate PS1, or HTML file. The EXE uses the Windows PowerShell 5.1/.NET Framework runtime hosted by PS2EXE; PowerShell 7 is not required for the packaged edition.
+- For the source edition, download the repository or use the standalone `Organizza-Download.ps1`; optionally keep `Avvia-Organizza-Download.bat` beside it. Store the program in a dedicated directory outside the folders you intend to organize.
+- No additional PowerShell modules or internet connection are required to run the organizer. Pester is required only for source tests and PS2EXE only to build the executable.
 
 If PowerShell 7 is not installed, open Windows PowerShell and check the version:
 
@@ -27,9 +28,11 @@ Optionally install PowerShell 7 with `winget install --id Microsoft.PowerShell -
 
 ### Quick start
 
-**No terminal required:** double-click `Avvia-Organizza-Download.bat` to open the Windows folder picker. Select the target folder or cancel without making changes. Alternatively, drag one folder onto the BAT file to skip the picker.
+**Portable edition:** double-click `PowerShellFileOrganizer.exe` to open the Windows folder picker, review the plan in its console, and confirm with `VIA`. It retains the console in v2.2 intentionally; a full GUI is planned for v3.0.
 
-The launcher prefers PowerShell 7 and falls back to Windows PowerShell 5.1. It starts PowerShell in STA mode for the graphical dialog, keeps the console open after execution, and does not change execution policies. After selection, review the plan and type uppercase `VIA` to organize the files.
+**Source edition:** double-click `Avvia-Organizza-Download.bat` to open the Windows folder picker. Select the target folder or cancel without making changes. Alternatively, drag one folder onto the BAT file to skip the picker.
+
+The optional BAT launcher prefers PowerShell 7 and falls back to Windows PowerShell 5.1. It starts PowerShell in STA mode for the graphical dialog, keeps the console open after execution, and does not change execution policies. After selection, review the plan and type uppercase `VIA` to organize the files.
 
 For command-line use, open PowerShell in the extracted repository directory:
 
@@ -50,6 +53,14 @@ For command-line use, open PowerShell in the extracted repository directory:
 ```
 
 Without `-DownloadPath`, the folder picker opens with Downloads initially selected. Supply `-DownloadPath` to skip the picker (including for unattended runs). Cancellation makes no changes. Use only a specific directory, never a drive root, system directory, or the directory containing the organizer. Test on copies before organizing critical files.
+
+The packaged EXE also supports explicit command-line options:
+
+```powershell
+.\PowerShellFileOrganizer.exe -DownloadPath "D:\Archive" -DryRun
+.\PowerShellFileOrganizer.exe -DownloadPath "D:\Archive" -FindDuplicates
+.\PowerShellFileOrganizer.exe -Undo -LogPath "D:\Archive\_organize-log.txt" -DryRun
+```
 
 ### Options
 
@@ -138,16 +149,19 @@ Undo works in reverse order, skips occupied original paths, missing files and ch
 
 - Windows e PowerShell 7 consigliato. Windows PowerShell 5.1 è previsto nei test CI, ma la compatibilità completa non è stata verificata localmente.
 - Permessi di lettura e scrittura sulla cartella di destinazione.
-- Scaricare o clonare tutta la repository. Conservare `Organizza-Download.ps1`, `Avvia-Organizza-Download.bat` e `report-template.html` nella stessa directory dedicata, distinta dalle cartelle da organizzare.
-- Il programma non richiede pacchetti esterni o Internet. Pester serve solo ai test.
+- **Edizione portatile:** usare il file `PowerShellFileOrganizer.exe` dopo la compilazione e verifica. Include il template del report e non richiede BAT, PS1 o HTML separati. PS2EXE usa il runtime Windows PowerShell 5.1/.NET Framework; non serve installare PowerShell 7 per l'EXE.
+- **Edizione sorgente:** scaricare la repository oppure lo script autonomo `Organizza-Download.ps1` e, facoltativamente, conservare `Avvia-Organizza-Download.bat` accanto allo script. Tenere il programma in una cartella dedicata, distinta dalle cartelle da organizzare.
+- Il programma non richiede moduli aggiuntivi o Internet per l'esecuzione. Pester serve solo ai test del sorgente e PS2EXE solo alla compilazione.
 
 Controllare la versione con `$PSVersionTable.PSVersion`. Se necessario, installare PowerShell 7 con `winget install --id Microsoft.PowerShell --source winget` e riaprire il terminale.
 
 ### Utilizzo
 
-**Senza aprire PowerShell manualmente:** fare doppio clic su `Avvia-Organizza-Download.bat` per aprire la finestra Windows di selezione della cartella. Selezionare la cartella oppure annullare senza modifiche. In alternativa, trascinare una sola cartella sul BAT per evitare la finestra di selezione.
+**Edizione portatile:** fare doppio clic su `PowerShellFileOrganizer.exe` per aprire il selettore Windows, controllare il piano nella console e confermare con `VIA`. La console è mantenuta intenzionalmente nella v2.2; l'interfaccia completamente grafica è prevista per la v3.0.
 
-Il launcher preferisce PowerShell 7, altrimenti usa Windows PowerShell 5.1. Avvia PowerShell in modalità STA per la finestra grafica, mantiene la console aperta al termine e non modifica i criteri di esecuzione. Dopo aver scelto la cartella, controllare il piano e digitare **VIA** in maiuscolo.
+**Edizione sorgente:** fare doppio clic su `Avvia-Organizza-Download.bat` per aprire la finestra Windows di selezione della cartella. Selezionare la cartella oppure annullare senza modifiche. In alternativa, trascinare una sola cartella sul BAT per evitare la finestra di selezione.
+
+Il launcher BAT opzionale preferisce PowerShell 7, altrimenti usa Windows PowerShell 5.1. Avvia PowerShell in modalità STA per la finestra grafica, mantiene la console aperta al termine e non modifica i criteri di esecuzione. Dopo aver scelto la cartella, controllare il piano e digitare **VIA** in maiuscolo.
 
 Per usare la riga di comando, aprire PowerShell nella cartella estratta:
 
@@ -173,6 +187,14 @@ Per usare la riga di comando, aprire PowerShell nella cartella estratta:
 Senza `-DownloadPath`, si apre la finestra di selezione con Download inizialmente selezionata. Specificare `-DownloadPath` per evitare la finestra, anche nelle automazioni. Annullando la selezione non viene modificato alcun file. Non usare radici dei dischi, cartelle di sistema o la cartella contenente il programma; provare prima su copie di file non importanti.
 
 Il parametro `-Yes` salta la conferma e non apre automaticamente il report. Evitarlo al primo utilizzo. `-NoOpen` disabilita soltanto l'apertura del report. Senza `-Yes`, digitare **VIA** in maiuscolo; una risposta diversa annulla l'operazione.
+
+L'eseguibile supporta anche i parametri da riga di comando:
+
+```powershell
+.\PowerShellFileOrganizer.exe -DownloadPath "D:\Archivio" -DryRun
+.\PowerShellFileOrganizer.exe -DownloadPath "D:\Archivio" -FindDuplicates
+.\PowerShellFileOrganizer.exe -Undo -LogPath "D:\Archivio\_organize-log.txt" -DryRun
+```
 
 ### Comportamento e sicurezza
 
@@ -215,6 +237,42 @@ Se un log esiste già, lo script blocca un nuovo riordino. Rinominarlo con un no
 - **Log già presente:** preservare il registro e controllare il riordino precedente.
 - **Interruzione:** controllare il registro prima di rilanciare il programma.
 
+## Build the executable / Compilare l'eseguibile
+
+### English
+
+Open PowerShell on Windows in the repository directory. Review the source and build scripts, then install the pinned [PS2EXE](https://github.com/MScholtes/PS2EXE) module from PowerShell Gallery and build:
+
+```powershell
+Install-Module ps2exe -RequiredVersion 1.0.18 -Scope CurrentUser
+.\Build-Executable.ps1
+```
+
+The build produces `dist/PowerShellFileOrganizer.exe` and a matching `.sha256` file after an isolated smoke test for dry-run, duplicate detection, embedded HTML, and undo. Existing output is not overwritten; for a second build use `-OutputDirectory ".\dist-new"`. Only distribute a build after the smoke test succeeds and you have manually tested the graphical picker and confirmation.
+
+The editable `report-template.html` is a development asset. The normalized UTF-8 bytes are embedded in the standalone script. If the editable template changes, review it and use `.\Build-Executable.ps1 -SyncTemplate` to synchronize the source before building. The ordinary build refuses a stale embedded template.
+
+Alternatively, on GitHub use **Actions > Build Windows executable > Run workflow**. After a successful run, download the workflow artifact containing the executable and checksum, then attach the EXE to the release manually. There is no automatic release or push, and the workflow runs only on manual dispatch. The separate Tests workflow remains manual.
+
+The resulting file is an unsigned Windows x64 .NET Framework executable, not an installer and not a self-contained .NET runtime. Some Windows security products may flag unsigned or PS2EXE-packed executables; verify the source and checksum, respect policy, and consider signing public releases.
+
+### Italiano
+
+Aprire PowerShell su Windows nella cartella della repository. Dopo aver verificato il codice sorgente e lo script di build, installare la versione fissata di PS2EXE ed eseguire:
+
+```powershell
+Install-Module ps2exe -RequiredVersion 1.0.18 -Scope CurrentUser
+.\Build-Executable.ps1
+```
+
+La build crea `dist/PowerShellFileOrganizer.exe` e il file `.sha256` dopo uno smoke test su dati fittizi: anteprima, duplicati, report incorporato e ripristino. Non sovrascrive una build esistente; per ripetere la compilazione usare `-OutputDirectory ".\dist-nuovo"`. Prima di distribuire l'EXE verificare anche la finestra di selezione e la conferma manualmente.
+
+Il file `report-template.html` è la sorgente modificabile del report, non una dipendenza in esecuzione. Se lo si modifica, verificare il contenuto e sincronizzare lo script con `.\Build-Executable.ps1 -SyncTemplate` prima di compilare. La build normale rifiuta un template non sincronizzato.
+
+In alternativa, su GitHub aprire **Actions > Build Windows executable > Run workflow**. Dopo il completamento scaricare l'artefatto con EXE e checksum e allegare manualmente l'EXE alla release. La build e i test vengono avviati manualmente; non viene effettuata alcuna pubblicazione automatica.
+
+L'eseguibile Windows x64 generato non è firmato digitalmente e usa .NET Framework. Non è un installer e non incorpora il runtime .NET. SmartScreen o l'antivirus potrebbero segnalare un eseguibile non firmato o compilato con PS2EXE: verificare sorgente e checksum, rispettare le policy e valutare una firma digitale per la distribuzione pubblica.
+
 ## Development / Sviluppo
 
 Tests use isolated, synthetic fixtures and never target real user files.
@@ -225,13 +283,15 @@ Import-Module Pester -RequiredVersion 5.7.1
 Invoke-Pester -Path ./tests -CI
 ```
 
-GitHub Actions is configured to test PowerShell 7 and Windows PowerShell 5.1 on Windows. The execution triggers are defined in `.github/workflows/test.yml`; if manual dispatch is enabled, use Actions > Tests > Run workflow. Tests use explicit target paths and do not interact with the folder picker.
+GitHub Actions is configured to test PowerShell 7 and Windows PowerShell 5.1 on Windows. Run it manually through Actions > Tests > Run workflow. Source tests use explicit target paths and do not interact with the folder picker. The v2.2.0 source adds two regression tests for the standalone report and protection of the application directory. The executable smoke test is invoked by the build script.
 
-Local verification for v2.0.0: nine tests passed on PowerShell 7 with Pester 3.4.0. Windows PowerShell 5.1 syntax validation passed, but execution was blocked by local registry/authorization restrictions. The v2.1.0 launcher and graphical folder picker still require interactive validation on Windows.
+Local verification for v2.0.0: nine tests passed on PowerShell 7 with Pester 3.4.0. Windows PowerShell 5.1 syntax validation passed, but execution was blocked by local registry/authorization restrictions. The v2.2.0 update was statically checked in a Linux environment; no Windows executable was compiled or executed here. The full source suite, executable smoke test, launcher and graphical picker require Windows validation.
 
-Verifica locale della v2.0.0: nove test superati con PowerShell 7 e Pester 3.4.0; la verifica di sintassi con PowerShell 5.1 è riuscita, ma non l'esecuzione per restrizioni locali. Il launcher e la finestra grafica introdotti nella v2.1.0 richiedono ancora un collaudo interattivo su Windows.
+Verifica locale della v2.0.0: nove test superati con PowerShell 7 e Pester 3.4.0; la verifica di sintassi con PowerShell 5.1 è riuscita, ma non l'esecuzione per restrizioni locali. La v2.2.0 è stata verificata staticamente in ambiente Linux: l'EXE non è stato compilato né eseguito qui. La suite aggiornata, lo smoke test dell'EXE, launcher e finestra grafica richiedono il collaudo su Windows.
 
 ## License / Licenza
 
-MIT — see [LICENSE](LICENSE).
+The organizer source is MIT — see [LICENSE](LICENSE). For PS2EXE and binary distribution, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Il sorgente dell'organizzatore è MIT. Prima di pubblicare l'EXE, verificare la licenza e le attribuzioni di PS2EXE indicate nel file THIRD_PARTY_NOTICES.md.
 

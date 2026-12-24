@@ -1,4 +1,4 @@
-Describe 'PowerShell File Organizer' {
+﻿Describe 'PowerShell File Organizer' {
     BeforeAll {
         $script:organizer = Join-Path (Split-Path -Parent $PSScriptRoot) 'Organizza-Download.ps1'
         function New-Fixture {
@@ -123,5 +123,33 @@ Describe 'PowerShell File Organizer' {
         Assert-True (Test-Path -LiteralPath (Join-Path $root 'a.pdf')) 'File moved.'
         Assert-True (-not (Test-Path -LiteralPath (Join-Path $root '_organize-log.txt'))) 'Log created despite invalid config.'
     }
-}
 
+    It 'generates the embedded report without an external template' {
+        $app = New-Fixture
+        $root = New-Fixture
+        $standalone = Join-Path $app 'Organizza-Download.ps1'
+        Copy-Item -LiteralPath $organizer -Destination $standalone
+        Write-Fixture $root 'standalone-private.pdf' 'test'
+        Assert-True (-not (Test-Path -LiteralPath (Join-Path $app 'report-template.html'))) 'Fixture unexpectedly contains an external template.'
+        & $standalone -DownloadPath $root -Yes -NoOpen
+        $page = Join-Path $root 'Download-organizzati.html'
+        Assert-True (Test-Path -LiteralPath $page) 'Embedded report missing.'
+        $html = Get-Content -LiteralPath $page -Raw -Encoding UTF8
+        Assert-True (-not $html.Contains('standalone-private.pdf')) 'Report leaked filename.'
+        Assert-True (-not $html.Contains('__DATA__')) 'Report placeholder not replaced.'
+        $start = @(Get-Events $root | Where-Object event -eq 'start')[0]
+        Assert-True ($start.version -eq '2.2.0') 'Journal version mismatch.'
+    }
+
+    It 'rejects the directory containing the running script' {
+        $app = New-Fixture
+        $standalone = Join-Path $app 'Organizza-Download.ps1'
+        Copy-Item -LiteralPath $organizer -Destination $standalone
+        Write-Fixture $app 'keep.pdf' 'keep'
+        $blocked = $false
+        try { & $standalone -DownloadPath $app -Yes -NoOpen } catch { $blocked = $true }
+        Assert-True $blocked 'Application directory not protected.'
+        Assert-True (Test-Path -LiteralPath (Join-Path $app 'keep.pdf')) 'Fixture file moved.'
+        Assert-True (-not (Test-Path -LiteralPath (Join-Path $app '_organize-log.txt'))) 'Unexpected journal.'
+    }
+}

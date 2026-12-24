@@ -10,13 +10,6 @@ if not exist "%SCRIPT%" (
     exit /b 1
 )
 
-if not exist "%~dp0report-template.html" (
-    echo ERRORE: report-template.html non trovato.
-    echo Conserva il template HTML nella stessa cartella dello script.
-    pause
-    exit /b 1
-)
-
 if not "%~2"=="" (
     echo ERRORE: trascina una sola cartella per volta.
     pause

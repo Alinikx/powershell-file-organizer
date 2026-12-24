@@ -1,0 +1,30 @@
+name: Build Windows executable
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portable-exe:
+    name: Build Windows x64 and smoke test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Install pinned PS2EXE
+        shell: powershell
+        run: Install-Module ps2exe -RequiredVersion 1.0.18 -Scope CurrentUser -Force
+      - name: Build and verify executable
+        shell: powershell
+        run: .\Build-Executable.ps1
+      - name: Upload executable and SHA-256
+        uses: actions/upload-artifact@v7
+        with:
+          name: PowerShellFileOrganizer-v2.2.0-windows-x64
+          path: |
+            dist/PowerShellFileOrganizer.exe
+            dist/PowerShellFileOrganizer.exe.sha256
+          if-no-files-found: error

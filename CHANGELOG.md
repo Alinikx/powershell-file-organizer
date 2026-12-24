@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.2.0
+
+- Embedded the HTML report directly in the standalone PowerShell script; the editable template is now a development asset.
+- Added a reproducible Windows x64 PS2EXE build (pinned version 1.0.18), original application icon, version metadata and SHA-256 checksum.
+- The portable executable retains graphical folder selection, the console plan and explicit VIA confirmation.
+- Adapted application-directory protection for both source and compiled execution.
+- Kept the optional BAT launcher, removing its external template requirement.
+- Added an isolated executable smoke test and two source regression tests, plus a manual GitHub Actions build workflow.
+- Retained dry-run, optional SHA-256 duplicate detection, custom categories, safe undo and the privacy-preserving report.
+- Updated bilingual documentation. Windows compilation and functional verification are pending.
+
 ## 2.1.0
 
 - Added a Windows folder picker when no explicit `-DownloadPath` is supplied.

@@ -1,4 +1,4 @@
-# PowerShell File Organizer 2.0.0
+﻿# PowerShell File Organizer 2.2.0
 # Organize loose files only. No deletion or overwriting.
 # Content is read only when -FindDuplicates is explicitly requested.
 [CmdletBinding(DefaultParameterSetName='Organize')]
@@ -18,6 +18,25 @@ $dupCategory = 'Duplicati'
 $otherCategory = 'Altro'
 $logName = '_organize-log.txt'
 $reportName = 'Download-organizzati.html'
+$organizerVersion = '2.2.0'
+
+# The report is embedded as UTF-8 bytes; the external HTML is a development asset.
+# Build-Executable.ps1 verifies that the embedded copy matches the editable template.
+$embeddedReportBase64 = 'PCFkb2N0eXBlIGh0bWw+CjxodG1sIGxhbmc9Iml0Ij48aGVhZD48bWV0YSBjaGFyc2V0PSJVVEYtOCI+PG1ldGEgbmFtZT0idmlld3BvcnQiIGNvbnRlbnQ9IndpZHRoPWRldmljZS13aWR0aCwgaW5pdGlhbC1zY2FsZT0xIj48dGl0bGU+RG93bmxvYWQgaW4gb3JkaW5lPC90aXRsZT48c3R5bGU+Cjpyb290e2NvbG9yLXNjaGVtZTpkYXJrOy0tYmc6IzBlMTcyNjstLXBhbmVsOiMxOTI2M2E7LS1saW5lOiMzNDQ1NWQ7LS1tdXRlZDojYThiN2NjOy0tbWludDojNjhlMGFlfSp7Ym94LXNpemluZzpib3JkZXItYm94fWJvZHl7bWFyZ2luOjA7YmFja2dyb3VuZDpyYWRpYWwtZ3JhZGllbnQoZWxsaXBzZSBhdCAzMCUgMCUsIzIzMzY1MCx2YXIoLS1iZykgNjAlKTtjb2xvcjojZjNmNmZhO2ZvbnQ6MTZweCBzeXN0ZW0tdWksc2Fucy1zZXJpZjttaW4taGVpZ2h0OjEwMHZofW1haW57bWF4LXdpZHRoOjExODBweDttYXJnaW46YXV0bztwYWRkaW5nOjM4cHggMjRweH1oZWFkZXJ7ZGlzcGxheTpmbGV4O2p1c3RpZnktY29udGVudDpzcGFjZS1iZXR3ZWVuO2FsaWduLWl0ZW1zOmNlbnRlcjtnYXA6MTJweH1oMXtmb250LXNpemU6Y2xhbXAoMjhweCw1dncsNDdweCk7bGV0dGVyLXNwYWNpbmc6LS4wNGVtO21hcmdpbjowfXB7Y29sb3I6dmFyKC0tbXV0ZWQpO21hcmdpbjo4cHggMCAyMHB4fWJ1dHRvbntib3JkZXI6MXB4IHNvbGlkIHZhcigtLW1pbnQpO2JhY2tncm91bmQ6dmFyKC0tbWludCk7Y29sb3I6IzBlMTcyNjtib3JkZXItcmFkaXVzOjEycHg7cGFkZGluZzoxMnB4IDIwcHg7Zm9udC13ZWlnaHQ6NzAwO2N1cnNvcjpwb2ludGVyfWJ1dHRvbjpmb2N1cy12aXNpYmxle291dGxpbmU6M3B4IHNvbGlkIHdoaXRlfS5zdGF0c3tkaXNwbGF5OmdyaWQ7Z3JpZC10ZW1wbGF0ZS1jb2x1bW5zOnJlcGVhdCg1LDFmcik7Z2FwOjEwcHg7bWFyZ2luOjI2cHggMH0uc3RhdCwuZm9sZGVyLC5waWxle2JhY2tncm91bmQ6dmFyKC0tcGFuZWwpO2JvcmRlcjoxcHggc29saWQgdmFyKC0tbGluZSk7Ym9yZGVyLXJhZGl1czoxNnB4O3BhZGRpbmc6MTZweH0uc3RhdCBie2ZvbnQtc2l6ZTozMHB4O2Rpc3BsYXk6YmxvY2s7Y29sb3I6dmFyKC0tbWludCk7Zm9udC12YXJpYW50LW51bWVyaWM6dGFidWxhci1udW1zfS5zdGF0IHNwYW4sLmZvbGRlciBzbWFsbHtmb250LXNpemU6MTNweDtjb2xvcjp2YXIoLS1tdXRlZCl9LmJvYXJke3Bvc2l0aW9uOnJlbGF0aXZlO2Rpc3BsYXk6Z3JpZDtncmlkLXRlbXBsYXRlLWNvbHVtbnM6MjIwcHggMWZyO2dhcDoyNnB4O2FsaWduLWl0ZW1zOmNlbnRlcjttaW4taGVpZ2h0OjM2MHB4fS5waWxle3RleHQtYWxpZ246Y2VudGVyO2JhY2tncm91bmQ6IzE1MjAzNDtwYWRkaW5nOjMwcHggMTJweH0uc3RhY2t7aGVpZ2h0OjEwNHB4O3dpZHRoOjc4cHg7bWFyZ2luOjAgYXV0byAxM3B4O3Bvc2l0aW9uOnJlbGF0aXZlfS5wYXBlciwuZmx5e3dpZHRoOjM3cHg7aGVpZ2h0OjQ4cHg7Ym9yZGVyOjFweCBzb2xpZCAjOWJiOWQ1O2JvcmRlci1yYWRpdXM6NXB4O2JhY2tncm91bmQ6bGluZWFyLWdyYWRpZW50KDE0NWRlZywjZWVmNWZmLCM5MWFjYzgpO2JveC1zaGFkb3c6MCA2cHggMTVweCAjMDAwNX0ucGFwZXJ7cG9zaXRpb246YWJzb2x1dGU7d2lkdGg6NjBweDtoZWlnaHQ6NzdweDtsZWZ0OjhweDt0b3A6N3B4O3RyYW5zZm9ybTpyb3RhdGUodmFyKC0tcikpIHRyYW5zbGF0ZSh2YXIoLS14KSx2YXIoLS15KSl9LnBhcGVyOmFmdGVyLC5mbHk6YWZ0ZXJ7Y29udGVudDonJztwb3NpdGlvbjphYnNvbHV0ZTtsZWZ0OjhweDtyaWdodDo4cHg7dG9wOjE3cHg7aGVpZ2h0OjEycHg7Ym9yZGVyLXRvcDoycHggc29saWQgIzQ3NWY4MDtib3JkZXItYm90dG9tOjJweCBzb2xpZCAjNDc1ZjgwfS5waWxlIHN0cm9uZ3tkaXNwbGF5OmJsb2NrO2ZvbnQtc2l6ZTozOHB4fS5ncmlke2Rpc3BsYXk6Z3JpZDtncmlkLXRlbXBsYXRlLWNvbHVtbnM6cmVwZWF0KGF1dG8tZml0LG1pbm1heCgxNTBweCwxZnIpKTtnYXA6MTJweH0uZm9sZGVye21pbi1oZWlnaHQ6MTE2cHg7ZGlzcGxheTpncmlkO2FsaWduLWNvbnRlbnQ6Y2VudGVyO2p1c3RpZnktaXRlbXM6c3RhcnQ7Z2FwOjRweDtwb3NpdGlvbjpyZWxhdGl2ZX0uaWNvbnt3aWR0aDo0NXB4O2hlaWdodDozMHB4O2JhY2tncm91bmQ6I2Q3YTU0YTtib3JkZXItcmFkaXVzOjVweDtwb3NpdGlvbjpyZWxhdGl2ZTttYXJnaW46OHB4IDAgMnB4fS5pY29uOmJlZm9yZXtjb250ZW50OicnO3Bvc2l0aW9uOmFic29sdXRlO3RvcDotN3B4O2xlZnQ6MDt3aWR0aDoyM3B4O2hlaWdodDoxMHB4O2JhY2tncm91bmQ6I2Q3YTU0YTtib3JkZXItcmFkaXVzOjRweH0uZm9sZGVyIHN0cm9uZ3tmb250LXNpemU6MTVweH0uZm9sZGVyIGJ7Zm9udC1zaXplOjIycHg7Y29sb3I6dmFyKC0tbWludCl9LmZvbGRlci5wdWxzZXtib3gtc2hhZG93Omluc2V0IDAgMCAwIDJweCB2YXIoLS1taW50KX0uZmx5e3Bvc2l0aW9uOmZpeGVkO3otaW5kZXg6NTtwb2ludGVyLWV2ZW50czpub25lO3RvcDowO2xlZnQ6MDt3aWxsLWNoYW5nZTp0cmFuc2Zvcm19LnByb2dyZXNze2hlaWdodDo4cHg7YmFja2dyb3VuZDojMjYzNDRiO2JvcmRlci1yYWRpdXM6MTJweDtvdmVyZmxvdzpoaWRkZW47bWFyZ2luOjI2cHggMCAxMHB4fS5wcm9ncmVzcyBkaXZ7aGVpZ2h0OjEwMCU7d2lkdGg6MDtiYWNrZ3JvdW5kOnZhcigtLW1pbnQpO3RyYW5zaXRpb246bm9uZX0uc3RhdHVze2NvbG9yOnZhcigtLW11dGVkKTtmb250LXNpemU6MTRweH0ubm90ZXtmb250LXNpemU6MTNweDtjb2xvcjp2YXIoLS1tdXRlZCk7bWFyZ2luLXRvcDoyNHB4fUBtZWRpYShtYXgtd2lkdGg6NzAwcHgpe21haW57cGFkZGluZzoyNHB4IDEycHh9LnN0YXRze2dyaWQtdGVtcGxhdGUtY29sdW1uczpyZXBlYXQoMiwxZnIpfS5ib2FyZHtncmlkLXRlbXBsYXRlLWNvbHVtbnM6MWZyfS5ncmlke2dyaWQtdGVtcGxhdGUtY29sdW1uczpyZXBlYXQoMiwxZnIpfS5waWxle3BhZGRpbmc6MTJweH0uc3RhY2t7aGVpZ2h0OjgwcHh9fQo8L3N0eWxlPjwvaGVhZD48Ym9keT48bWFpbj4KPGhlYWRlcj48ZGl2PjxoMT5Eb3dubG9hZCBpbiBvcmRpbmU8L2gxPjxwPklsIHJpb3JkaW5vLCBmaWxlIGRvcG8gZmlsZS48L3A+PC9kaXY+PGJ1dHRvbiBpZD0icmVwbGF5Ij5SaXZlZGk8L2J1dHRvbj48L2hlYWRlcj4KPHNlY3Rpb24gY2xhc3M9InN0YXRzIiBhcmlhLWxhYmVsPSJDb250YXRvcmkiPjxkaXYgY2xhc3M9InN0YXQiPjxiIGlkPSJ0b3RhbCI+MDwvYj48c3Bhbj5GaWxlIHNwb3N0YXRpPC9zcGFuPjwvZGl2PjxkaXYgY2xhc3M9InN0YXQiPjxiIGlkPSJwaG90b3MiPjA8L2I+PHNwYW4+Rm90bzwvc3Bhbj48L2Rpdj48ZGl2IGNsYXNzPSJzdGF0Ij48YiBpZD0idmlkZW9zIj4wPC9iPjxzcGFuPlZpZGVvPC9zcGFuPjwvZGl2PjxkaXYgY2xhc3M9InN0YXQiPjxiIGlkPSJmb2xkZXJzIj4wPC9iPjxzcGFuPkNhcnRlbGxlIGNyZWF0ZTwvc3Bhbj48L2Rpdj48ZGl2IGNsYXNzPSJzdGF0Ij48YiBpZD0iZHVwcyI+4oCUPC9iPjxzcGFuPkNvcGllIGR1cGxpY2F0ZSBzcG9zdGF0ZTwvc3Bhbj48L2Rpdj48L3NlY3Rpb24+CjxzZWN0aW9uIGNsYXNzPSJib2FyZCI+PGRpdiBjbGFzcz0icGlsZSIgaWQ9InBpbGUiPjxkaXYgY2xhc3M9InN0YWNrIj48ZGl2IGNsYXNzPSJwYXBlciIgc3R5bGU9Ii0tcjotMTRkZWc7LS14Oi0xMnB4Oy0teTo1cHgiPjwvZGl2PjxkaXYgY2xhc3M9InBhcGVyIiBzdHlsZT0iLS1yOjE1ZGVnOy0teDoxMHB4Oy0teTo0cHgiPjwvZGl2PjxkaXYgY2xhc3M9InBhcGVyIiBzdHlsZT0iLS1yOjBkZWc7LS14OjBweDstLXk6MHB4Ij48L2Rpdj48L2Rpdj48c3Ryb25nIGlkPSJyZW1haW5pbmciPjA8L3N0cm9uZz48c21hbGw+RmlsZSBuZWxsYSBwaWxhPC9zbWFsbD48L2Rpdj48ZGl2IGNsYXNzPSJncmlkIiBpZD0iZ3JpZCI+PC9kaXY+PC9zZWN0aW9uPgo8ZGl2IGNsYXNzPSJwcm9ncmVzcyI+PGRpdiBpZD0iYmFyIj48L2Rpdj48L2Rpdj48ZGl2IGlkPSJzdGF0dXMiIGNsYXNzPSJzdGF0dXMiIGFyaWEtbGl2ZT0icG9saXRlIj48L2Rpdj48ZGl2IGNsYXNzPSJub3RlIiBpZD0ibm90ZSI+PC9kaXY+CjwvbWFpbj48c2NyaXB0Pgpjb25zdCBkYXRhPV9fREFUQV9fO2NvbnN0ICQ9aWQ9PmRvY3VtZW50LmdldEVsZW1lbnRCeUlkKGlkKTtsZXQgdGltZXIscnVuPTAsYW5pbWF0aW9ucz1bXTtjb25zdCBjYXJkcz1uZXcgTWFwKCksbnVtPW5ldyBNYXAoKTtjb25zdCBncmlkPSQoJ2dyaWQnKTtjb25zdCBmbXQ9bj0+bi50b0xvY2FsZVN0cmluZygnaXQtSVQnKTtjb25zdCByZWR1Y2VkPW1hdGNoTWVkaWEoJyhwcmVmZXJzLXJlZHVjZWQtbW90aW9uOiByZWR1Y2UpJykubWF0Y2hlczsKZm9yKGNvbnN0IGMgb2YgZGF0YS5jYXRlZ29yaWVzKXtjb25zdCBkPWRvY3VtZW50LmNyZWF0ZUVsZW1lbnQoJ2RpdicpO2QuY2xhc3NOYW1lPSdmb2xkZXInO2NvbnN0IGk9ZG9jdW1lbnQuY3JlYXRlRWxlbWVudCgnZGl2Jyk7aS5jbGFzc05hbWU9J2ljb24nO2NvbnN0IHRpdGxlPWRvY3VtZW50LmNyZWF0ZUVsZW1lbnQoJ3N0cm9uZycpO3RpdGxlLnRleHRDb250ZW50PWMubmFtZTtjb25zdCBiPWRvY3VtZW50LmNyZWF0ZUVsZW1lbnQoJ2InKTtiLnRleHRDb250ZW50PScwJztjb25zdCBzPWRvY3VtZW50LmNyZWF0ZUVsZW1lbnQoJ3NtYWxsJyk7cy50ZXh0Q29udGVudD0nIC8gJytmbXQoYy5jb3VudCkrJyBmaWxlJztkLmFwcGVuZChpLHRpdGxlLGIscyk7Z3JpZC5hcHBlbmRDaGlsZChkKTtjYXJkcy5zZXQoYy5uYW1lLHtkLGJ9KTt9CiQoJ25vdGUnKS50ZXh0Q29udGVudD0nTm9taSBkZWkgZmlsZSBub24gaW5jbHVzaSBuZWxsYSBwYWdpbmEuICcrKGRhdGEuZHVwbGljYXRlcz09PW51bGw/J0R1cGxpY2F0aSBub24gdmVyaWZpY2F0aTogbmVzc3VuIGNvbnRlbnV0byBsZXR0by4nOidDb3BpZSBkdXBsaWNhdGUgdHJvdmF0ZTogJytkYXRhLmR1cGxpY2F0ZXNGb3VuZCsnOyBlcnJvcmkgaGFzaDogJytkYXRhLmhhc2hFcnJvcnMrJy4nKSsnIEZpbGUgZXNjbHVzaTogJytkYXRhLmV4Y2x1ZGVkKyc7IHNwb3N0YW1lbnRpIG5vbiByaXVzY2l0aTogJytkYXRhLmZhaWxlZCsnLic7CmZ1bmN0aW9uIHN0YXJ0KCl7Y2xlYXJJbnRlcnZhbCh0aW1lcik7cnVuKys7Y29uc3QgY3VycmVudD1ydW47Zm9yKGNvbnN0IGEgb2YgYW5pbWF0aW9ucylhLnJlbW92ZSgpO2FuaW1hdGlvbnM9W107bGV0IHF1ZXVlPVtdLGRvbmU9MCxsYXVuY2hlZD0wO2Zvcihjb25zdCBjIG9mIGRhdGEuY2F0ZWdvcmllcyl7bnVtLnNldChjLm5hbWUsMCk7Y2FyZHMuZ2V0KGMubmFtZSkuYi50ZXh0Q29udGVudD0nMCc7Zm9yKGxldCBpPTA7aTxjLmNvdW50O2krKylxdWV1ZS5wdXNoKGMubmFtZSl9Zm9yKGxldCBpPXF1ZXVlLmxlbmd0aC0xO2k+MDtpLS0pe2xldCBqPU1hdGguZmxvb3IoTWF0aC5yYW5kb20oKSooaSsxKSk7W3F1ZXVlW2ldLHF1ZXVlW2pdXT1bcXVldWVbal0scXVldWVbaV1dO31mb3IoY29uc3QgaWQgb2YgWyd0b3RhbCcsJ3Bob3RvcycsJ3ZpZGVvcyddKSQoaWQpLnRleHRDb250ZW50PScwJzskKCdyZW1haW5pbmcnKS50ZXh0Q29udGVudD1mbXQoZGF0YS50b3RhbCk7JCgnZm9sZGVycycpLnRleHRDb250ZW50PWZtdChkYXRhLmZvbGRlcnMpOyQoJ2R1cHMnKS50ZXh0Q29udGVudD1kYXRhLmR1cGxpY2F0ZXM9PT1udWxsPyfigJQnOicwJzskKCdiYXInKS5zdHlsZS53aWR0aD0nMCUnOyQoJ3N0YXR1cycpLnRleHRDb250ZW50PSdTcG9zdGFtZW50aSBpbiBjb3Jzb+KApic7CmZ1bmN0aW9uIGxhbmQobmFtZSl7aWYoY3VycmVudCE9PXJ1bilyZXR1cm47ZG9uZSsrO251bS5zZXQobmFtZSxudW0uZ2V0KG5hbWUpKzEpO2NvbnN0IGM9Y2FyZHMuZ2V0KG5hbWUpO2MuYi50ZXh0Q29udGVudD1mbXQobnVtLmdldChuYW1lKSk7Yy5kLmNsYXNzTGlzdC5hZGQoJ3B1bHNlJyk7c2V0VGltZW91dCgoKT0+Yy5kLmNsYXNzTGlzdC5yZW1vdmUoJ3B1bHNlJyksMjUwKTskKCd0b3RhbCcpLnRleHRDb250ZW50PWZtdChkb25lKTskKCdwaG90b3MnKS50ZXh0Q29udGVudD1mbXQobnVtLmdldCgnRm90bycpfHwwKTskKCd2aWRlb3MnKS50ZXh0Q29udGVudD1mbXQobnVtLmdldCgnVmlkZW8nKXx8MCk7aWYoZGF0YS5kdXBsaWNhdGVzIT09bnVsbCkkKCdkdXBzJykudGV4dENvbnRlbnQ9Zm10KG51bS5nZXQoJ0R1cGxpY2F0aScpfHwwKTskKCdyZW1haW5pbmcnKS50ZXh0Q29udGVudD1mbXQoZGF0YS50b3RhbC1kb25lKTskKCdiYXInKS5zdHlsZS53aWR0aD0oZGF0YS50b3RhbD8xMDAqZG9uZS9kYXRhLnRvdGFsOjEwMCkrJyUnO2lmKGRvbmU9PT1kYXRhLnRvdGFsKSQoJ3N0YXR1cycpLnRleHRDb250ZW50PSdSaW9yZGlubyBjb21wbGV0YXRvOiAnK2ZtdChkb25lKSsnIGZpbGUgc3Bvc3RhdGkuJ30KZnVuY3Rpb24gZmx5KG5hbWUpe2lmKHJlZHVjZWQpe2xhbmQobmFtZSk7cmV0dXJufWxldCBhPWRvY3VtZW50LmNyZWF0ZUVsZW1lbnQoJ2RpdicpO2EuY2xhc3NOYW1lPSdmbHknO2RvY3VtZW50LmJvZHkuYXBwZW5kQ2hpbGQoYSk7YW5pbWF0aW9ucy5wdXNoKGEpO2NvbnN0IHA9JCgncGlsZScpLmdldEJvdW5kaW5nQ2xpZW50UmVjdCgpLHE9Y2FyZHMuZ2V0KG5hbWUpLmQuZ2V0Qm91bmRpbmdDbGllbnRSZWN0KCk7Y29uc3QgeD1wLmxlZnQrcC53aWR0aC8yLTE4LHk9cC50b3ArNTMseHg9cS5sZWZ0KzIyLHl5PXEudG9wKzI0O2xldCBhbmltPWEuYW5pbWF0ZShbe3RyYW5zZm9ybTondHJhbnNsYXRlKCcreCsncHgsJyt5KydweCkgcm90YXRlKC04ZGVnKSBzY2FsZSgxKScsb3BhY2l0eToxfSx7dHJhbnNmb3JtOid0cmFuc2xhdGUoJysoKHgreHgpLzIpKydweCwnKyhNYXRoLm1pbih5LHl5KS00NSkrJ3B4KSByb3RhdGUoMTNkZWcpIHNjYWxlKC44KScsb3BhY2l0eToxfSx7dHJhbnNmb3JtOid0cmFuc2xhdGUoJyt4eCsncHgsJyt5eSsncHgpIHJvdGF0ZSgwKSBzY2FsZSguMjIpJyxvcGFjaXR5OjB9XSx7ZHVyYXRpb246NTIwLGVhc2luZzonZWFzZS1pbi1vdXQnfSk7YW5pbS5vbmZpbmlzaD0oKT0+e2EucmVtb3ZlKCk7bGFuZChuYW1lKX07fQppZighcXVldWUubGVuZ3RoKXskKCdiYXInKS5zdHlsZS53aWR0aD0nMTAwJSc7JCgnc3RhdHVzJykudGV4dENvbnRlbnQ9J05lc3N1biBmaWxlIHNwb3N0YXRvLic7cmV0dXJufWNvbnN0IGJhdGNoPU1hdGgubWF4KDEsTWF0aC5jZWlsKHF1ZXVlLmxlbmd0aC8xMDApKTt0aW1lcj1zZXRJbnRlcnZhbCgoKT0+e2ZvcihsZXQgaz0wO2s8YmF0Y2gmJmxhdW5jaGVkPHF1ZXVlLmxlbmd0aDtrKyspZmx5KHF1ZXVlW2xhdW5jaGVkKytdKTtpZihsYXVuY2hlZD09PXF1ZXVlLmxlbmd0aCljbGVhckludGVydmFsKHRpbWVyKX0sNzUpO30KJCgncmVwbGF5JykuYWRkRXZlbnRMaXN0ZW5lcignY2xpY2snLHN0YXJ0KTtzdGFydCgpOwo8L3NjcmlwdD48L2JvZHk+PC9odG1sPgoKCg=='
+
+function Get-ApplicationPath([string]$ScriptPath) {
+    # PS2EXE does not preserve the normal script path variables. Use its host executable.
+    if (-not [string]::IsNullOrWhiteSpace($ScriptPath) -and
+        [IO.Path]::GetExtension($ScriptPath) -ieq '.ps1') {
+        return [IO.Path]::GetFullPath($ScriptPath)
+    }
+    $process = [Diagnostics.Process]::GetCurrentProcess()
+    try { return [IO.Path]::GetFullPath($process.MainModule.FileName) }
+    finally { $process.Dispose() }
+}
+$applicationPath = Get-ApplicationPath $PSCommandPath
+$applicationDirectory = [IO.Path]::GetDirectoryName($applicationPath).TrimEnd('\')
+$isPackaged = [IO.Path]::GetExtension($applicationPath) -ieq '.exe'
 
 function Resolve-Root([string]$Path) {
     $item = Get-Item -LiteralPath $Path -Force
@@ -136,8 +155,9 @@ function Invoke-Undo {
 }
 if ($Undo) { Invoke-Undo; return }
 
-# Select a folder if no path was provided
-if (-not $PSBoundParameters.ContainsKey('DownloadPath')) {
+# Select a folder if no path was provided. The packaged CLI also uses this branch.
+$folderWasSelectedGraphically = -not $PSBoundParameters.ContainsKey('DownloadPath')
+if ($folderWasSelectedGraphically) {
 
     Add-Type -AssemblyName System.Windows.Forms
 
@@ -164,8 +184,8 @@ if (-not $PSBoundParameters.ContainsKey('DownloadPath')) {
 
 $root = Resolve-Root $DownloadPath
 
-# Protect the application directory
-if ($root -eq $PSScriptRoot.TrimEnd('\')) {
+# Protect the application directory for both the script and the compiled executable.
+if ($root -eq $applicationDirectory) {
     throw "Non puoi organizzare la cartella contenente il programma."
 }
 $logPath = Join-Path $root $logName
@@ -206,13 +226,12 @@ if ($ConfigPath) {
     }
     foreach ($ext in $custom.Keys) { $lookup[$ext] = $custom[$ext] }
 }
-$scriptFile = $PSCommandPath
-$reportTemplate = Join-Path $PSScriptRoot 'report-template.html'
+$scriptFile = $applicationPath
 $all = @(Get-ChildItem -LiteralPath $root -File -Force)
 $skipped = @($all | Where-Object {
     $_.Name -eq 'desktop.ini' -or $_.Name -like '~$*' -or $_.Name -like '_organize-log*.txt' -or
     $_.Name -like '_organize-undo-log*.txt' -or $_.Name -like 'Download-organizzati*.html' -or
-    $_.FullName -eq $scriptFile -or $_.FullName -eq $configFile -or $_.FullName -eq $reportTemplate -or
+    $_.FullName -eq $scriptFile -or $_.FullName -eq $configFile -or
     ($_.Attributes -band [IO.FileAttributes]::ReparsePoint)
 })
 $files = @($all | Where-Object { $_.FullName -notin @($skipped | ForEach-Object FullName) })
@@ -254,7 +273,9 @@ if ($FindDuplicates) { Write-Host ('SHA256 duplicate copies: {0}; hash failures:
 else { Write-Host 'Duplicates not verified (no content read).' }
 if ($DryRun) { Write-Host 'Dry run. No files, folders, logs or reports created.'; return }
 if ($plan.Count -eq 0) { Write-Host 'No files to organize.'; return }
-if (-not (Test-Path -LiteralPath $reportTemplate -PathType Leaf)) { throw 'Missing report-template.html. Keep all repository files together.' }
+# Decode and validate the embedded report before writing the log or moving any file.
+$reportTemplate = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($embeddedReportBase64))
+if (-not $reportTemplate.Contains('__DATA__')) { throw 'Invalid embedded report template.' }
 if (-not (Confirm-Action 'Type VIA to confirm')) { Write-Host 'Cancelled. No changes.'; return }
 
 $w = Open-NewLog $logPath
@@ -262,7 +283,7 @@ $destinations = @{}
 $completed = @{}
 # File moves are journaled before and after the operation.
 try {
-    Write-Record $w @{event='start';version='2.0.0';root=$root;date=(Get-Date -Format o);duplicatesVerified=[bool]$FindDuplicates;duplicateCopies=$dups.Count;hashErrors=$hashErrors;excluded=$skipped.Count}
+    Write-Record $w @{event='start';version=$organizerVersion;root=$root;date=(Get-Date -Format o);duplicatesVerified=[bool]$FindDuplicates;duplicateCopies=$dups.Count;hashErrors=$hashErrors;excluded=$skipped.Count}
     foreach ($group in @($plan | Group-Object Category | Sort-Object Name)) {
         $category = $group.Name
         $folder = Get-FreePath $root $category -Directory
@@ -309,11 +330,15 @@ $data = [ordered]@{total=$moved.Count;folders=$created.Count;photos=@($moved | W
 $json = ConvertTo-Json -InputObject $data -Depth 5 -Compress
 # Escape HTML parser-sensitive characters in custom category labels.
 $json = $json.Replace('<','\u003c').Replace('>','\u003e').Replace('&','\u0026')
-$html = (Get-Content -LiteralPath $reportTemplate -Raw -Encoding UTF8).Replace('__DATA__',$json)
+$html = $reportTemplate.Replace('__DATA__',$json)
 $page = Get-FreePath $root $reportName
 New-TextFile $page $html
 Write-Host ('Moved: {0}; folders: {1}; failures: {2}; excluded: {3}.' -f $moved.Count,$created.Count,$failed.Count,$skipped.Count)
 Write-Host ('Log: ' + $logPath)
 Write-Host ('Animation: ' + $page)
 if (-not $NoOpen -and -not $Yes) { Start-Process -FilePath $page }
+# Double-click launches a console executable; keep its final summary visible.
+if ($isPackaged -and $folderWasSelectedGraphically -and -not $Yes) {
+    $null = Read-Host 'Press Enter to close'
+}
 
