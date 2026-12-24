@@ -23,7 +23,7 @@ jobs:
       - name: Upload executable and SHA-256
         uses: actions/upload-artifact@v7
         with:
-          name: PowerShellFileOrganizer-v2.2.0-windows-x64
+          name: PowerShellFileOrganizer-v3.0.0-windows-x64
           path: |
             dist/PowerShellFileOrganizer.exe
             dist/PowerShellFileOrganizer.exe.sha256

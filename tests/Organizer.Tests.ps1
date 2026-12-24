@@ -138,7 +138,7 @@
         Assert-True (-not $html.Contains('standalone-private.pdf')) 'Report leaked filename.'
         Assert-True (-not $html.Contains('__DATA__')) 'Report placeholder not replaced.'
         $start = @(Get-Events $root | Where-Object event -eq 'start')[0]
-        Assert-True ($start.version -eq '2.2.0') 'Journal version mismatch.'
+        Assert-True ($start.version -eq '3.0.0') 'Journal version mismatch.'
     }
 
     It 'rejects the directory containing the running script' {

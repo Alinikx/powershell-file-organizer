@@ -1,4 +1,4 @@
-# Verify the portable executable without touching any personal file.
+﻿# Verify the portable executable without touching any personal file.
 [CmdletBinding()]
 param([Parameter(Mandatory=$true)][string]$ExecutablePath)
 $ErrorActionPreference = 'Stop'
@@ -40,7 +40,7 @@ try {
     Assert-True (-not $report.Contains('__DATA__')) 'Report placeholder not replaced.'
     $events = @(Get-Content -LiteralPath $log -Encoding UTF8 | ForEach-Object { $_ | ConvertFrom-Json })
     $start = @($events | Where-Object event -eq 'start')
-    Assert-True ($start.Count -eq 1 -and $start[0].version -eq '2.2.0') 'Journal version is incorrect.'
+    Assert-True ($start.Count -eq 1 -and $start[0].version -eq '3.0.0') 'Journal version is incorrect.'
     Assert-True (@($events | Where-Object event -eq 'moved').Count -eq 3) 'Unexpected move count.'
     Invoke-Checked @('-Undo','-LogPath',$log,'-Yes','-NoOpen')
     foreach ($name in @('fixture.pdf','fixture (1).pdf','other.png')) {

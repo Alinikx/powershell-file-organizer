@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.0.0
+
+- Added an Italian Windows desktop interface (WinForms): folder selection, drag and drop, configurable categories, opt-in SHA-256 duplicate detection, preview, default-No confirmation, progress, counts, report and log access.
+- Added graphical undo preview and confirmation; retained existing no-overwrite and logging rules.
+- Default PS2EXE build embeds the organizer core and report in one x64 GUI executable without a console; optional `-Console` builds the CLI edition.
+- Updated the BAT launcher to open the GUI and optionally preselect a dropped directory without changing execution policy.
+- Added a synthetic GUI-mode executable self-test and updated the manual Windows build workflow and bilingual documentation.
+- Windows compilation, interactive GUI testing and runtime verification remain pending.
+
 ## 2.2.0
 
 - Embedded the HTML report directly in the standalone PowerShell script; the editable template is now a development asset.

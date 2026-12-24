@@ -2,10 +2,16 @@
 setlocal DisableDelayedExpansion
 title PowerShell File Organizer
 
-set "SCRIPT=%~dp0Organizza-Download.ps1"
+set "SCRIPT=%~dp0Organizer-GUI.ps1"
 if not exist "%SCRIPT%" (
-    echo ERRORE: Organizza-Download.ps1 non trovato.
+    echo ERRORE: Organizer-GUI.ps1 non trovato.
     echo Conserva questo file BAT nella stessa cartella dello script.
+    pause
+    exit /b 1
+)
+
+if not exist "%~dp0Organizza-Download.ps1" (
+    echo ERRORE: Organizza-Download.ps1 non trovato.
     pause
     exit /b 1
 )
@@ -16,8 +22,8 @@ if not "%~2"=="" (
     exit /b 1
 )
 
-rem No argument: the PowerShell script opens the folder picker.
-rem One argument: validate the dropped folder and skip the picker.
+rem No argument: open the desktop interface.
+rem One argument: preselect the dropped folder in the UI.
 set "TARGET="
 if not "%~1"=="" set "TARGET=%~f1"
 if not defined TARGET goto find_powershell
@@ -58,11 +64,13 @@ if defined TARGET (
     echo Cartella da organizzare: "%TARGET%"
     "%PS_EXE%" -NoProfile -STA -File "%SCRIPT%" -DownloadPath "%TARGET%"
 ) else (
-    echo Seleziona la cartella nella finestra di Windows...
+    echo Avvio interfaccia grafica...
     "%PS_EXE%" -NoProfile -STA -File "%SCRIPT%"
 )
 set "RESULT=%ERRORLEVEL%"
 echo.
-if not "%RESULT%"=="0" echo Lo script ha restituito un errore: %RESULT%
-pause
+if not "%RESULT%"=="0" (
+    echo Lo script ha restituito un errore: %RESULT%
+    pause
+)
 exit /b %RESULT%

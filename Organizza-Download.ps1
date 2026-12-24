@@ -1,4 +1,4 @@
-﻿# PowerShell File Organizer 2.2.0
+﻿# PowerShell File Organizer 3.0.0
 # Organize loose files only. No deletion or overwriting.
 # Content is read only when -FindDuplicates is explicitly requested.
 [CmdletBinding(DefaultParameterSetName='Organize')]
@@ -11,14 +11,16 @@ param(
     [Parameter(ParameterSetName='Undo')][switch]$AllowLegacyUndo,
     [switch]$DryRun,
     [switch]$Yes,
-    [switch]$NoOpen
+    [switch]$NoOpen,
+    # Internal desktop UI callbacks. CLI behavior is unchanged when omitted.
+    [hashtable]$UiContext
 )
 $ErrorActionPreference = 'Stop'
 $dupCategory = 'Duplicati'
 $otherCategory = 'Altro'
 $logName = '_organize-log.txt'
 $reportName = 'Download-organizzati.html'
-$organizerVersion = '2.2.0'
+$organizerVersion = '3.0.0'
 
 # The report is embedded as UTF-8 bytes; the external HTML is a development asset.
 # Build-Executable.ps1 verifies that the embedded copy matches the editable template.
@@ -34,7 +36,7 @@ function Get-ApplicationPath([string]$ScriptPath) {
     try { return [IO.Path]::GetFullPath($process.MainModule.FileName) }
     finally { $process.Dispose() }
 }
-$applicationPath = Get-ApplicationPath $PSCommandPath
+$applicationPath = if ($UiContext -and $UiContext.ApplicationPath) { [IO.Path]::GetFullPath([string]$UiContext.ApplicationPath) } else { Get-ApplicationPath $PSCommandPath }
 $applicationDirectory = [IO.Path]::GetDirectoryName($applicationPath).TrimEnd('\')
 $isPackaged = [IO.Path]::GetExtension($applicationPath) -ieq '.exe'
 
@@ -84,7 +86,26 @@ function New-TextFile([string]$Path,[string]$Content) {
     try { $bytes = [Text.Encoding]::UTF8.GetBytes($Content); $s.Write($bytes,0,$bytes.Length) }
     finally { $s.Dispose() }
 }
+function Report-Status([string]$Message) {
+    if ($UiContext -and $UiContext.Message) { $cb = $UiContext.Message; $null = & $cb $Message 'info' }
+    else { Write-Host $Message }
+}
+function Report-Warning([string]$Message) {
+    if ($UiContext -and $UiContext.Message) { $cb = $UiContext.Message; $null = & $cb $Message 'warning' }
+    else { Write-Warning $Message }
+}
+function Publish-Plan($Summary,$Rows) {
+    if ($UiContext -and $UiContext.Plan) { $cb = $UiContext.Plan; $null = & $cb $Summary $Rows }
+    else { $Rows | Format-Table Name,Count -AutoSize | Out-Host }
+}
+function Publish-Progress([string]$Phase,[int]$Current,[int]$Total) {
+    if ($UiContext -and $UiContext.Progress) { $cb = $UiContext.Progress; $null = & $cb $Phase $Current $Total }
+}
+function Publish-Result($Result) {
+    if ($UiContext -and $UiContext.Result) { $cb = $UiContext.Result; $null = & $cb $Result }
+}
 function Confirm-Action([string]$Prompt) {
+    if ($UiContext -and $UiContext.Confirm) { $cb = $UiContext.Confirm; return [bool](& $cb $Prompt) }
     if ($Yes) { return $true }
     return ((Read-Host $Prompt) -ceq 'VIA')
 }
@@ -112,29 +133,46 @@ function Invoke-Undo {
     [array]::Reverse($entries)
     $plan = @()
     $conflicts = 0
+    $checked = 0
     foreach ($e in $entries) {
+        Publish-Progress 'Checking restore entries' $checked $entries.Count
+        $checked++
         $original = Full $e.from; $current = Full $e.to
         $parent = [IO.Path]::GetDirectoryName($current)
         if (-not (Is-DirectChild $original $root) -or -not $folders.ContainsKey($parent)) { throw 'Unsafe move entry in log.' }
-        if (Test-Path -LiteralPath $original) { Write-Warning ('Original path occupied: ' + $original); $conflicts++; continue }
-        if (-not (Test-Path -LiteralPath $current -PathType Leaf)) { Write-Warning ('Moved file missing: ' + $current); $conflicts++; continue }
+        if (Test-Path -LiteralPath $original) { Report-Warning ('Original path occupied: ' + $original); $conflicts++; continue }
+        if (-not (Test-Path -LiteralPath $current -PathType Leaf)) { Report-Warning ('Moved file missing: ' + $current); $conflicts++; continue }
         $dir = Get-Item -LiteralPath $parent -Force
         $file = Get-Item -LiteralPath $current -Force
-        if (($dir.Attributes -band [IO.FileAttributes]::ReparsePoint) -or -not (Is-RealFile $file)) { Write-Warning 'Link skipped.'; $conflicts++; continue }
+        if (($dir.Attributes -band [IO.FileAttributes]::ReparsePoint) -or -not (Is-RealFile $file)) { Report-Warning 'Link skipped.'; $conflicts++; continue }
         $hasSnapshot = ($null -ne $e.length -and $null -ne $e.writeTicks)
-        if (-not $hasSnapshot -and -not $AllowLegacyUndo) { Write-Warning 'Legacy entry without metadata. Use -AllowLegacyUndo only after checking paths.'; $conflicts++; continue }
-        if ($hasSnapshot -and -not (Test-Snapshot $file $e)) { Write-Warning ('File metadata changed: ' + $current); $conflicts++; continue }
+        if (-not $hasSnapshot -and -not $AllowLegacyUndo) { Report-Warning 'Legacy entry without metadata. Use -AllowLegacyUndo only after checking paths.'; $conflicts++; continue }
+        if ($hasSnapshot -and -not (Test-Snapshot $file $e)) { Report-Warning ('File metadata changed: ' + $current); $conflicts++; continue }
         $plan += $e
     }
-    Write-Host ('Undo plan: {0} restorable, {1} skipped. Only logged completed moves are restored.' -f $plan.Count,$conflicts)
-    if ($DryRun -or $plan.Count -eq 0) { return }
-    if (-not (Confirm-Action 'Type VIA to restore')) { Write-Host 'Cancelled. No changes.'; return }
+    Report-Status ('Undo plan: {0} restorable, {1} skipped. Only logged completed moves are restored.' -f $plan.Count,$conflicts)
+    $summary = [pscustomobject]@{Mode='Undo';Total=$entries.Count;Planned=$plan.Count;Excluded=$conflicts;Duplicates=$null;HashErrors=0}
+    $rows = @([pscustomobject]@{Name='Ripristinabili / Restorable';Count=$plan.Count},[pscustomobject]@{Name='Saltati / Skipped';Count=$conflicts})
+    Publish-Plan $summary $rows
+    Publish-Progress 'Restore plan ready' $entries.Count $entries.Count
+    if ($DryRun -or $plan.Count -eq 0) {
+        Publish-Result ([pscustomobject]@{Mode='Undo';Outcome=$(if ($DryRun) {'Preview'} else {'NoFiles'});Restored=0;Failed=0;Skipped=$conflicts;LogPath=$null;ReportPath=$null})
+        return
+    }
+    if (-not (Confirm-Action 'Type VIA to restore')) {
+        Report-Status 'Cancelled. No changes.'
+        Publish-Result ([pscustomobject]@{Mode='Undo';Outcome='Cancelled';Restored=0;Failed=0;Skipped=$conflicts;LogPath=$null;ReportPath=$null})
+        return
+    }
     $undoLog = Get-FreePath $root '_organize-undo-log.txt'
     $w = Open-NewLog $undoLog
     $restored = 0; $failed = 0
     try {
         Write-Record $w @{event='undo_start';root=$root;sourceLog=$log.FullName;date=(Get-Date -Format o)}
+        $index = 0
         foreach ($e in $plan) {
+            Publish-Progress 'Restoring files' $index $plan.Count
+            $index++
             $from = Full $e.to; $to = Full $e.from
             Write-Record $w @{event='undo_planned';from=$from;to=$to}
             try {
@@ -150,8 +188,10 @@ function Invoke-Undo {
         }
         Write-Record $w @{event='undo_finish';restored=$restored;failed=$failed;skipped=$conflicts}
     } finally { $w.Dispose() }
-    Write-Host ('Restored: {0}; failed: {1}; skipped: {2}. Folders and logs retained.' -f $restored,$failed,$conflicts)
-    Write-Host ('Undo log: ' + $undoLog)
+    Report-Status ('Restored: {0}; failed: {1}; skipped: {2}. Folders and logs retained.' -f $restored,$failed,$conflicts)
+    Report-Status ('Undo log: ' + $undoLog)
+    Publish-Progress 'Restore complete' $plan.Count $plan.Count
+    Publish-Result ([pscustomobject]@{Mode='Undo';Outcome='Completed';Restored=$restored;Failed=$failed;Skipped=$conflicts;LogPath=$undoLog;ReportPath=$null})
 }
 if ($Undo) { Invoke-Undo; return }
 
@@ -171,7 +211,7 @@ if ($folderWasSelectedGraphically) {
         $result = $dialog.ShowDialog()
 
         if ($result -ne [System.Windows.Forms.DialogResult]::OK) {
-            Write-Host "Operazione annullata."
+            Report-Status "Operazione annullata."
             return
         }
 
@@ -227,6 +267,7 @@ if ($ConfigPath) {
     foreach ($ext in $custom.Keys) { $lookup[$ext] = $custom[$ext] }
 }
 $scriptFile = $applicationPath
+Publish-Progress 'Scanning folder' 0 0
 $all = @(Get-ChildItem -LiteralPath $root -File -Force)
 $skipped = @($all | Where-Object {
     $_.Name -eq 'desktop.ini' -or $_.Name -like '~$*' -or $_.Name -like '_organize-log*.txt' -or
@@ -239,9 +280,15 @@ $dups = @{}
 $hashErrors = 0
 if ($FindDuplicates) {
     # Only equal-length groups can contain exact duplicates.
-    foreach ($g in @($files | Group-Object Length | Where-Object Count -gt 1)) {
+    $candidateGroups = @($files | Group-Object Length | Where-Object Count -gt 1)
+    $candidateCount = 0
+    foreach ($g in $candidateGroups) { $candidateCount += $g.Count }
+    $hashed = 0
+    foreach ($g in $candidateGroups) {
         $hashes = @()
         foreach ($f in $g.Group) {
+            Publish-Progress 'Checking SHA-256 candidates' $hashed $candidateCount
+            $hashed++
             try {
                 $before = Get-Item -LiteralPath $f.FullName -Force
                 if (-not (Is-RealFile $before) -or $before.Length -ne $f.Length -or $before.LastWriteTimeUtc.Ticks -ne $f.LastWriteTimeUtc.Ticks) { throw 'File changed before hashing.' }
@@ -249,7 +296,7 @@ if ($FindDuplicates) {
                 $after = Get-Item -LiteralPath $f.FullName -Force
                 if ($after.Length -ne $before.Length -or $after.LastWriteTimeUtc.Ticks -ne $before.LastWriteTimeUtc.Ticks) { throw 'File changed during hashing.' }
                 $hashes += [pscustomobject]@{File=$f;Hash=$hash}
-            } catch { $hashErrors++; Write-Warning ('Hash unavailable: ' + $f.Name) }
+            } catch { $hashErrors++; Report-Warning ('Hash unavailable: ' + $f.Name) }
         }
         foreach ($same in @($hashes | Group-Object Hash | Where-Object Count -gt 1)) {
             # Prefer unsuffixed names, then the oldest creation time, then name.
@@ -267,16 +314,26 @@ $plan = @($files | ForEach-Object {
     if ($dups.ContainsKey($_.FullName)) { $category = $dupCategory; $original = $dups[$_.FullName] }
     [pscustomobject]@{File=$_;Category=$category;Original=$original}
 })
-Write-Host ('Found: {0}; to organize: {1}; excluded: {2}' -f $all.Count,$plan.Count,$skipped.Count)
-$plan | Group-Object Category | Sort-Object Name | Format-Table Name,Count -AutoSize
-if ($FindDuplicates) { Write-Host ('SHA256 duplicate copies: {0}; hash failures: {1}' -f $dups.Count,$hashErrors) }
-else { Write-Host 'Duplicates not verified (no content read).' }
-if ($DryRun) { Write-Host 'Dry run. No files, folders, logs or reports created.'; return }
-if ($plan.Count -eq 0) { Write-Host 'No files to organize.'; return }
+Report-Status ('Found: {0}; to organize: {1}; excluded: {2}' -f $all.Count,$plan.Count,$skipped.Count)
+$rows = @($plan | Group-Object Category | Sort-Object Name | ForEach-Object { [pscustomobject]@{Name=$_.Name;Count=$_.Count} })
+$summary = [pscustomobject]@{Mode='Organize';Total=$all.Count;Planned=$plan.Count;Excluded=$skipped.Count;Duplicates=$(if ($FindDuplicates) {$dups.Count} else {$null});HashErrors=$hashErrors}
+Publish-Plan $summary $rows
+Publish-Progress 'Plan ready' $plan.Count $plan.Count
+if ($FindDuplicates) { Report-Status ('SHA256 duplicate copies: {0}; hash failures: {1}' -f $dups.Count,$hashErrors) }
+else { Report-Status 'Duplicates not verified (no content read).' }
+if ($DryRun -or $plan.Count -eq 0) {
+    if ($DryRun) { Report-Status 'Dry run. No files, folders, logs or reports created.' } else { Report-Status 'No files to organize.' }
+    Publish-Result ([pscustomobject]@{Mode='Organize';Outcome=$(if ($DryRun) {'Preview'} else {'NoFiles'});Moved=0;Failed=0;Excluded=$skipped.Count;LogPath=$null;ReportPath=$null})
+    return
+}
 # Decode and validate the embedded report before writing the log or moving any file.
 $reportTemplate = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($embeddedReportBase64))
 if (-not $reportTemplate.Contains('__DATA__')) { throw 'Invalid embedded report template.' }
-if (-not (Confirm-Action 'Type VIA to confirm')) { Write-Host 'Cancelled. No changes.'; return }
+if (-not (Confirm-Action 'Type VIA to confirm')) {
+    Report-Status 'Cancelled. No changes.'
+    Publish-Result ([pscustomobject]@{Mode='Organize';Outcome='Cancelled';Moved=0;Failed=0;Excluded=$skipped.Count;LogPath=$null;ReportPath=$null})
+    return
+}
 
 $w = Open-NewLog $logPath
 $destinations = @{}
@@ -284,6 +341,7 @@ $completed = @{}
 # File moves are journaled before and after the operation.
 try {
     Write-Record $w @{event='start';version=$organizerVersion;root=$root;date=(Get-Date -Format o);duplicatesVerified=[bool]$FindDuplicates;duplicateCopies=$dups.Count;hashErrors=$hashErrors;excluded=$skipped.Count}
+    Publish-Progress 'Creating category folders' 0 0
     foreach ($group in @($plan | Group-Object Category | Sort-Object Name)) {
         $category = $group.Name
         $folder = Get-FreePath $root $category -Directory
@@ -295,7 +353,10 @@ try {
         $destinations[$category] = $folder
     }
     # Originals and non-duplicates move before copies.
+    $index = 0
     foreach ($item in @($plan | Sort-Object @{Expression={if ($_.Category -eq $dupCategory) {1} else {0}}})) {
+        Publish-Progress 'Moving files' $index $plan.Count
+        $index++
         $source = $item.File.FullName; $category = $item.Category; $folder = $destinations[$category]
         if (-not (Is-DirectChild $source $root)) { throw 'Unsafe source.' }
         $dest = Get-FreePath $folder $item.File.Name
@@ -315,6 +376,7 @@ try {
     Write-Record $w @{event='finish';date=(Get-Date -Format o)}
 } finally { $w.Dispose() }
 
+Publish-Progress 'Writing the anonymous report' $plan.Count $plan.Count
 # Read only the generated log; the HTML never receives filenames or paths.
 $events = @(Read-Records $logPath)
 $moved = @($events | Where-Object event -eq 'moved')
@@ -333,12 +395,14 @@ $json = $json.Replace('<','\u003c').Replace('>','\u003e').Replace('&','\u0026')
 $html = $reportTemplate.Replace('__DATA__',$json)
 $page = Get-FreePath $root $reportName
 New-TextFile $page $html
-Write-Host ('Moved: {0}; folders: {1}; failures: {2}; excluded: {3}.' -f $moved.Count,$created.Count,$failed.Count,$skipped.Count)
-Write-Host ('Log: ' + $logPath)
-Write-Host ('Animation: ' + $page)
+Report-Status ('Moved: {0}; folders: {1}; failures: {2}; excluded: {3}.' -f $moved.Count,$created.Count,$failed.Count,$skipped.Count)
+Report-Status ('Log: ' + $logPath)
+Report-Status ('Animation: ' + $page)
+Publish-Progress 'Organization complete' $plan.Count $plan.Count
+Publish-Result ([pscustomobject]@{Mode='Organize';Outcome='Completed';Moved=$moved.Count;Failed=$failed.Count;Excluded=$skipped.Count;Folders=$created.Count;Duplicates=$dupCount;LogPath=$logPath;ReportPath=$page})
 if (-not $NoOpen -and -not $Yes) { Start-Process -FilePath $page }
 # Double-click launches a console executable; keep its final summary visible.
-if ($isPackaged -and $folderWasSelectedGraphically -and -not $Yes) {
+if ($isPackaged -and $folderWasSelectedGraphically -and -not $Yes -and -not $UiContext) {
     $null = Read-Host 'Press Enter to close'
 }
 
