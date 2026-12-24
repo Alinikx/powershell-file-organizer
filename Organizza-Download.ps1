@@ -136,7 +136,38 @@ function Invoke-Undo {
 }
 if ($Undo) { Invoke-Undo; return }
 
+# Select a folder if no path was provided
+if (-not $PSBoundParameters.ContainsKey('DownloadPath')) {
+
+    Add-Type -AssemblyName System.Windows.Forms
+
+    $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
+
+    $dialog.Description = "Seleziona la cartella da organizzare"
+    $dialog.SelectedPath = Join-Path $env:USERPROFILE "Downloads"
+    $dialog.ShowNewFolderButton = $false
+
+    try {
+        $result = $dialog.ShowDialog()
+
+        if ($result -ne [System.Windows.Forms.DialogResult]::OK) {
+            Write-Host "Operazione annullata."
+            return
+        }
+
+        $DownloadPath = $dialog.SelectedPath
+    }
+    finally {
+        $dialog.Dispose()
+    }
+}
+
 $root = Resolve-Root $DownloadPath
+
+# Protect the application directory
+if ($root -eq $PSScriptRoot.TrimEnd('\')) {
+    throw "Non puoi organizzare la cartella contenente il programma."
+}
 $logPath = Join-Path $root $logName
 if (-not $DryRun -and (Test-Path -LiteralPath $logPath)) { throw 'A log already exists. Archive it outside this directory before a new run.' }
 
